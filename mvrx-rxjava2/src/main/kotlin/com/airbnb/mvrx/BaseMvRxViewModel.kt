@@ -1,12 +1,8 @@
 package com.airbnb.mvrx
 
-import android.annotation.SuppressLint
 import android.util.Log
 import androidx.annotation.RestrictTo
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewModel
 import com.airbnb.mvrx.rxjava2.MvRxTuple1
 import com.airbnb.mvrx.rxjava2.MvRxTuple2
 import com.airbnb.mvrx.rxjava2.MvRxTuple3
@@ -37,32 +33,9 @@ abstract class BaseMvRxViewModel<S : MavericksState>(
     private val tag by lazy { javaClass.simpleName }
     private val disposables = CompositeDisposable()
 
-    /**
-     * Define a [LifecycleOwner] to control subscriptions between [BaseMvRxViewModel]s. This only
-     * provides two states, [Lifecycle.State.RESUMED] and [Lifecycle.State.DESTROYED] as it follows
-     * the [ViewModel] object lifecycle. That is, when instantiated the lifecycle will be
-     * [Lifecycle.State.RESUMED] and when [ViewModel.onCleared] is called the lifecycle will be
-     * [Lifecycle.State.DESTROYED].
-     *
-     * This is not publicly accessible as it should only be used to control subscriptions
-     * between two view models.
-     */
-    private val lifecycleOwner: LifecycleOwner = object : LifecycleOwner {
-        override val lifecycle: Lifecycle
-            get() = lifecycleRegistry
-    }
-
-    /**
-     * Since lifecycle 2.3.0, it enforces calls from the main thread. Mavericks owns this registry so it can enforce that to be the case.
-     * Without this, it is impossible to use MvRxViewModels in tests without robolectric which isn't ideal.
-     */
-    @SuppressLint("VisibleForTests")
-    private val lifecycleRegistry = LifecycleRegistry.createUnsafe(lifecycleOwner).apply { currentState = Lifecycle.State.RESUMED }
-
     override fun onCleared() {
         super.onCleared()
         disposables.dispose()
-        lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
     }
 
     /**
