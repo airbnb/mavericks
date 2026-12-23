@@ -1,6 +1,10 @@
 package com.airbnb.mvrx
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -255,6 +259,26 @@ class InnerViewModelSubscriberTest : BaseTest() {
         assertEquals(1, innerViewModel.subscribeCalled)
         assertEquals(0, innerViewModel.onSuccessCalled)
         assertEquals(0, innerViewModel.onFailCalled)
+    }
+
+    @Test
+    fun testClearingOuterCancelsInterViewModelSubscriptions() = runBlocking {
+        val outerJob = requireNotNull(outerViewModel.viewModelScope.coroutineContext[Job])
+        val innerJob = requireNotNull(innerViewModel.viewModelScope.coroutineContext[Job])
+        val existingJobs = innerJob.children.toSet()
+        innerViewModel.subscribeToTwoProps(outerViewModel) { }
+        val subscriptionJob = innerJob.children.single { it !in existingJobs }
+        assertTrue(subscriptionJob.isActive)
+
+        outerViewModel.triggerCleared()
+        withTimeout(5_000) {
+            outerJob.join()
+            subscriptionJob.join()
+        }
+
+        assertTrue(outerJob.isCancelled)
+        assertTrue(innerJob.isActive)
+        assertTrue(subscriptionJob.isCancelled)
     }
 
     @Test
